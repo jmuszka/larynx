@@ -14,6 +14,7 @@ const (
 	rateLimitDefaultPerIP     = 1000
 	rateLimitEtymologyPerIP   = 20
 	rateLimitHistoryPerIP     = 20
+	rateLimitAudioPerIP       = 60
 	rateLimitBlogWritePerUser = 20
 )
 

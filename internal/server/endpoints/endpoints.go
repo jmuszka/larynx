@@ -10,6 +10,7 @@ import (
 	"github.com/jmuszka/larynx/internal/ai"
 	"github.com/jmuszka/larynx/internal/cache"
 	"github.com/jmuszka/larynx/internal/logging"
+	"github.com/jmuszka/larynx/internal/speech"
 	"github.com/neo4j/neo4j-go-driver/v6/neo4j"
 )
 
@@ -45,6 +46,9 @@ type Config struct {
 	HTTPClient       *http.Client
 	Version          string
 	EtymologyBaseURL string
+	// Speech synthesizes pronunciation audio. Nil when espeak-ng is
+	// unavailable, in which case audio endpoints report it as such.
+	Speech speech.Synthesizer
 }
 
 // Server holds the shared dependencies of every endpoint handler. Fields are
@@ -58,6 +62,7 @@ type Server struct {
 	HTTPClient       *http.Client
 	Version          string
 	EtymologyBaseURL string
+	Speech           speech.Synthesizer
 }
 
 func New(cfg Config) *Server {
@@ -70,6 +75,7 @@ func New(cfg Config) *Server {
 		HTTPClient:       cfg.HTTPClient,
 		Version:          cfg.Version,
 		EtymologyBaseURL: cfg.EtymologyBaseURL,
+		Speech:           cfg.Speech,
 	}
 }
 
