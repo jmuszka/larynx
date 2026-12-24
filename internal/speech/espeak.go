@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -21,6 +22,9 @@ var (
 	// ErrInvalidInput means the text or voice was rejected before running
 	// espeak-ng (empty text, or a voice not in the voice table).
 	ErrInvalidInput = errors.New("speech: invalid input")
+	// ErrBusy means every espeak-ng slot stayed in use until ctx was done or
+	// the wait timed out. No process was started.
+	ErrBusy = errors.New("speech: too many concurrent syntheses")
 )
 
 const (
@@ -51,6 +55,9 @@ type Config struct {
 	Timeout time.Duration
 	// MaxOutputBytes caps the size of the WAV output. Default 1 MiB.
 	MaxOutputBytes int
+	// MaxProcs caps how many espeak-ng processes run at once.
+	// Default runtime.NumCPU().
+	MaxProcs int
 }
 
 // Espeak is a Synthesizer backed by the espeak-ng CLI. Text is always passed
@@ -60,6 +67,8 @@ type Espeak struct {
 	version   string
 	timeout   time.Duration
 	maxOutput int
+	// sem holds one token per running espeak-ng process.
+	sem chan struct{}
 }
 
 var _ Synthesizer = (*Espeak)(nil)
@@ -75,6 +84,9 @@ func New(cfg Config) (*Espeak, error) {
 	}
 	if cfg.MaxOutputBytes <= 0 {
 		cfg.MaxOutputBytes = defaultMaxOutputBytes
+	}
+	if cfg.MaxProcs <= 0 {
+		cfg.MaxProcs = runtime.NumCPU()
 	}
 
 	path, err := exec.LookPath(cfg.Path)
@@ -94,6 +106,7 @@ func New(cfg Config) (*Espeak, error) {
 		version:   parseVersion(string(out)),
 		timeout:   cfg.Timeout,
 		maxOutput: cfg.MaxOutputBytes,
+		sem:       make(chan struct{}, cfg.MaxProcs),
 	}, nil
 }
 
@@ -120,6 +133,11 @@ func (e *Espeak) Version() string {
 //
 // Any stderr output is treated as failure, because espeak-ng exits 0 even when
 // it can't read a voice's dictionary.
+//
+// At most Config.MaxProcs processes run at once. Waiting for a slot is bounded
+// by ctx and by Config.Timeout; if either ends first, Synthesize returns an
+// error wrapping ErrBusy without starting a process. The run itself then gets
+// its own Config.Timeout, still bounded by ctx.
 func (e *Espeak) Synthesize(ctx context.Context, text, voice string) ([]byte, error) {
 	if strings.TrimSpace(text) == "" {
 		return nil, fmt.Errorf("%w: empty text", ErrInvalidInput)
@@ -127,7 +145,34 @@ func (e *Espeak) Synthesize(ctx context.Context, text, voice string) ([]byte, er
 	if !isKnownVoice(voice) {
 		return nil, fmt.Errorf("%w: unknown voice %q", ErrInvalidInput, voice)
 	}
+
+	release, err := e.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	return e.run(ctx, text, voice)
+}
+
+// acquire takes a process slot, waiting at most Config.Timeout and never past
+// ctx. The returned release func must be called exactly once; it is deferred
+// by the caller so the slot is returned on every path, including panics.
+func (e *Espeak) acquire(ctx context.Context) (release func(), err error) {
+	waitCtx, cancel := context.WithTimeout(ctx, e.timeout)
+	defer cancel()
+
+	select {
+	case e.sem <- struct{}{}:
+	case <-waitCtx.Done():
+		return nil, fmt.Errorf("%w: waited for a free slot: %w", ErrBusy, waitCtx.Err())
+	}
+	// The slot may have been won in a race with cancellation; don't start a
+	// process for a caller that has already gone away.
+	if err := ctx.Err(); err != nil {
+		<-e.sem
+		return nil, fmt.Errorf("%w: %w", ErrBusy, err)
+	}
+	return func() { <-e.sem }, nil
 }
 
 // run executes espeak-ng once and validates its output.
