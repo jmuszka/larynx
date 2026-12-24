@@ -43,6 +43,13 @@ func HandleHealth(s *endpoints.Server, w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Speech is reported but optional: without it only pronunciation audio is
+	// affected, so it does not degrade the overall status.
+	services["speech"] = "ok"
+	if s.Speech == nil {
+		services["speech"] = "unavailable"
+	}
+
 	status := http.StatusOK
 	if overall != "ok" {
 		status = http.StatusServiceUnavailable
