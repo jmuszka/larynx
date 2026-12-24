@@ -9,6 +9,7 @@ import (
 	"github.com/jmuszka/larynx/internal/server/endpoints/blog"
 	"github.com/jmuszka/larynx/internal/server/endpoints/geography"
 	"github.com/jmuszka/larynx/internal/server/endpoints/health"
+	"github.com/jmuszka/larynx/internal/server/endpoints/speech"
 	"github.com/jmuszka/larynx/internal/server/endpoints/words"
 )
 
@@ -28,6 +29,7 @@ func (s *Server) wordsRouter() http.Handler {
 
 	r.With(httprate.LimitBy(rateLimitEtymologyPerIP, rateLimitWindow, clientIPKey, httprate.WithLimitHandler(rateLimitHandler))).Get("/{word}/etymology", s.handle(words.HandleGetEtymology))
 	r.With(httprate.LimitBy(rateLimitHistoryPerIP, rateLimitWindow, clientIPKey, httprate.WithLimitHandler(rateLimitHandler))).Get("/{word}/history", s.handle(words.HandleGetHistory))
+	r.With(httprate.LimitBy(rateLimitAudioPerIP, rateLimitWindow, clientIPKey, httprate.WithLimitHandler(rateLimitHandler))).Get("/{word}/audio", s.handle(words.HandleGetAudio))
 	r.Get("/", s.handle(words.HandleSearchWords))
 	return r
 }
@@ -52,6 +54,12 @@ func (s *Server) blogRouter() http.Handler {
 func (s *Server) geographyRouter() http.Handler {
 	r := chi.NewRouter()
 	r.Get("/{id}", s.handle(geography.HandleGetGeography))
+	return r
+}
+
+func (s *Server) speechRouter() http.Handler {
+	r := chi.NewRouter()
+	r.Get("/languages", s.handle(speech.HandleGetLanguages))
 	return r
 }
 

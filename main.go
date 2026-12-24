@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -97,6 +98,16 @@ func main() {
 		adminJWTSubject = "blog-admin"
 	}
 
+	// 0 lets the speech package default to runtime.NumCPU().
+	espeakMaxProcs := 0
+	if v := os.Getenv("ESPEAK_MAX_PROCS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			logger.Fatal("ESPEAK_MAX_PROCS must be a positive integer", "value", v)
+		}
+		espeakMaxProcs = n
+	}
+
 	cfg := server.Config{
 		Addr:              ":" + os.Getenv("PORT"),
 		Neo4jUri:          os.Getenv("NEO4J_URI"),
@@ -105,6 +116,7 @@ func main() {
 		Version:           version,
 		SqlitePath:        os.Getenv("SQLITE_PATH"),
 		RedisAddr:         os.Getenv("REDIS_ADDR"),
+		EspeakMaxProcs:    espeakMaxProcs,
 		AIBaseURL:         os.Getenv("AI_BASE_URL"),
 		AIKey:             os.Getenv("AI_API_KEY"),
 		AIModel:           os.Getenv("AI_MODEL"),

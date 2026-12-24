@@ -13,6 +13,7 @@ import (
 	"github.com/jmuszka/larynx/internal/cache"
 	"github.com/jmuszka/larynx/internal/logging"
 	"github.com/jmuszka/larynx/internal/server/endpoints"
+	"github.com/jmuszka/larynx/internal/speech"
 	"github.com/neo4j/neo4j-go-driver/v6/neo4j"
 	"github.com/redis/go-redis/v9"
 	_ "modernc.org/sqlite"
@@ -25,6 +26,7 @@ type Config struct {
 	Neo4jPassword     string
 	SqlitePath        string
 	RedisAddr         string
+	EspeakMaxProcs    int
 	Version           string
 	AIBaseURL         string
 	AIKey             string
@@ -119,6 +121,16 @@ func New(cfg Config) *Server {
 	}
 	cfg.Logger.Info("ai service initialized")
 
+	// Speech synthesis is optional: without espeak-ng the rest of the API keeps
+	// working and the audio endpoints report pronunciation as unavailable.
+	var synth speech.Synthesizer
+	if espeak, err := speech.New(speech.Config{MaxProcs: cfg.EspeakMaxProcs}); err != nil {
+		cfg.Logger.Warn("speech synthesis disabled", "error", err)
+	} else {
+		synth = espeak
+		cfg.Logger.Info("speech synthesis enabled", "espeak_ng", espeak.Version())
+	}
+
 	s := &Server{
 		cfg:        cfg,
 		logger:     cfg.Logger,
@@ -136,6 +148,7 @@ func New(cfg Config) *Server {
 			HTTPClient:       httpClient,
 			Version:          cfg.Version,
 			EtymologyBaseURL: cfg.EtymologyBaseURL,
+			Speech:           synth,
 		}),
 	}
 
