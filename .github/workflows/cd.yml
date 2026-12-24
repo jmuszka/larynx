@@ -7,9 +7,35 @@ on:
 jobs:
   deploy:
     runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: ../../../../etymomap/larynx
     steps:
       - name: Fetch latest changes
-        run: cd ../../../../etymomap/larynx && git fetch origin master && git reset --hard origin/master
+        run: git fetch origin master && git reset --hard origin/master
 
-      - name: Verify build
-        run: cd ../../../../etymomap/larynx && go build .
+      - name: Stop larynx
+        run: docker compose down larynx
+
+      - name: Build and start larynx
+        run: docker compose up -d --build larynx
+
+      - name: Health check
+        run: |
+          port=$(grep -E '^PORT=' .env | cut -d= -f2- | tr -d ' "'"'"'')
+          token=$(grep -E '^BEARER_TOKENS=' .env | cut -d= -f2- | cut -d, -f1 | tr -d ' "'"'"'')
+          echo "::add-mask::$token"
+
+          for i in $(seq 1 30); do
+            if curl -fsS -H "Authorization: Bearer $token" "http://localhost:${port}/api/v1/health/"; then
+              echo
+              echo "larynx is healthy"
+              exit 0
+            fi
+            echo "waiting for larynx ($i/30)..."
+            sleep 2
+          done
+
+          echo "larynx failed its health check"
+          docker compose logs --tail 100 larynx
+          exit 1
