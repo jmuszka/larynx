@@ -25,3 +25,11 @@ func TestSplitCSV(t *testing.T) {
 		})
 	}
 }
+
+func TestMissingEnv(t *testing.T) {
+	t.Setenv("LARYNX_TEST_SET", "value")
+	t.Setenv("LARYNX_TEST_BLANK", "   ")
+	got := missingEnv([]string{"LARYNX_TEST_SET", "LARYNX_TEST_BLANK", "LARYNX_TEST_UNSET"})
+	assert.Equal(t, []string{"LARYNX_TEST_BLANK", "LARYNX_TEST_UNSET"}, got)
+	assert.Empty(t, missingEnv([]string{"LARYNX_TEST_SET"}))
+}

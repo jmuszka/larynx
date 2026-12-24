@@ -7,6 +7,8 @@ docker-compose.yml
 
 # Ignore data
 data/
+sqlite/
+logs/
 tmp/
 *.gz
 *.csv
