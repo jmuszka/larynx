@@ -103,6 +103,13 @@ definitions:
       version:
         type: string
     type: object
+  speech.languagesResponse:
+    properties:
+      languages:
+        items:
+          type: string
+        type: array
+    type: object
   words.etymologyResponse:
     properties:
       familyTree:
@@ -147,9 +154,7 @@ definitions:
     type: object
   words.graphResponse:
     properties:
-      head:
-        additionalProperties: {}
-        type: object
+      head: {}
       paths:
         items:
           $ref: '#/definitions/words.pathRecord'
@@ -164,9 +169,7 @@ definitions:
     type: object
   words.pathRecord:
     properties:
-      tail:
-        additionalProperties: {}
-        type: object
+      tail: {}
     type: object
 info:
   contact: {}
@@ -387,6 +390,23 @@ paths:
       summary: Health check
       tags:
       - health
+  /speech/languages:
+    get:
+      description: Returns the language names (as used in the graph and the lang query
+        parameter) for which /words/{word}/audio can produce audio. The list is empty
+        when speech synthesis is unavailable.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/speech.languagesResponse'
+      security:
+      - BearerAuth: []
+      summary: List languages with pronunciation audio
+      tags:
+      - speech
   /words:
     get:
       description: Returns English words whose term starts with the given prefix.
@@ -414,6 +434,64 @@ paths:
       security:
       - BearerAuth: []
       summary: Search for words
+      tags:
+      - words
+  /words/{word}/audio:
+    get:
+      description: Returns a WAV recording of the word spoken by espeak-ng in its
+        language's voice. Only words that exist in the graph with an IPA transcription
+        can be pronounced; see /speech/languages for the supported languages.
+      parameters:
+      - description: The word to pronounce
+        in: path
+        name: word
+        required: true
+        type: string
+      - default: English
+        description: Language of the word
+        in: query
+        name: lang
+        type: string
+      produces:
+      - audio/wav
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "504":
+          description: Gateway Timeout
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get a word's pronunciation audio
       tags:
       - words
   /words/{word}/etymology:

@@ -353,6 +353,31 @@ const docTemplate = `{
                 }
             }
         },
+        "/speech/languages": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the language names (as used in the graph and the lang query parameter) for which /words/{word}/audio can produce audio. The list is empty when speech synthesis is unavailable.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "speech"
+                ],
+                "summary": "List languages with pronunciation audio",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/speech.languagesResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/words": {
             "get": {
                 "security": [
@@ -389,6 +414,92 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/words/{word}/audio": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns a WAV recording of the word spoken by espeak-ng in its language's voice. Only words that exist in the graph with an IPA transcription can be pronounced; see /speech/languages for the supported languages.",
+                "produces": [
+                    "audio/wav"
+                ],
+                "tags": [
+                    "words"
+                ],
+                "summary": "Get a word's pronunciation audio",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "The word to pronounce",
+                        "name": "word",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "English",
+                        "description": "Language of the word",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "504": {
+                        "description": "Gateway Timeout",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -718,6 +829,17 @@ const docTemplate = `{
                 }
             }
         },
+        "speech.languagesResponse": {
+            "type": "object",
+            "properties": {
+                "languages": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "words.etymologyResponse": {
             "type": "object",
             "properties": {
@@ -785,10 +907,7 @@ const docTemplate = `{
         "words.graphResponse": {
             "type": "object",
             "properties": {
-                "head": {
-                    "type": "object",
-                    "additionalProperties": {}
-                },
+                "head": {},
                 "paths": {
                     "type": "array",
                     "items": {
@@ -811,10 +930,7 @@ const docTemplate = `{
         "words.pathRecord": {
             "type": "object",
             "properties": {
-                "tail": {
-                    "type": "object",
-                    "additionalProperties": {}
-                }
+                "tail": {}
             }
         }
     },
