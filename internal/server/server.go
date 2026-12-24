@@ -24,6 +24,7 @@ type Config struct {
 	Neo4jUser         string
 	Neo4jPassword     string
 	SqlitePath        string
+	RedisAddr         string
 	Version           string
 	AIBaseURL         string
 	AIKey             string
@@ -56,6 +57,9 @@ type Server struct {
 func New(cfg Config) *Server {
 	if cfg.EtymologyBaseURL == "" {
 		cfg.EtymologyBaseURL = "https://www.etymonline.com"
+	}
+	if cfg.RedisAddr == "" {
+		cfg.RedisAddr = "localhost:6379"
 	}
 
 	// Connect to Neo4j database
@@ -94,7 +98,7 @@ func New(cfg Config) *Server {
 	cfg.Logger.Info("sqlite connection established")
 
 	rdb := redis.NewClient(&redis.Options{
-		Addr:     "localhost:6379",
+		Addr:     cfg.RedisAddr,
 		Password: "",
 		DB:       0,
 	})

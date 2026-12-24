@@ -19,3 +19,23 @@ services:
     command: redis-server --maxmemory 2gb --maxmemory-policy allkeys-lfu
     ports:
       - "6379:6379"
+  larynx:
+    build: .
+    image: larynx:latest
+    container_name: larynx
+    restart: always
+    depends_on:
+      - neo4j
+      - redis
+    env_file: .env
+    # Inside the compose network, services are reached by name, not localhost.
+    environment:
+      - NEO4J_URI=neo4j://neo4j:7687
+      - REDIS_ADDR=redis:6379
+      - SQLITE_PATH=/app/data/db.sqlite
+      - LOG_FILE=/app/logs/larynx.log
+    ports:
+      - "${PORT}:${PORT}"
+    volumes:
+      - ./sqlite:/app/data
+      - ./logs:/app/logs

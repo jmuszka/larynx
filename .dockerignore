@@ -1,0 +1,11 @@
+# Only the Go sources are needed to build the image. Everything else (data
+# dumps, geojson, sqlite, logs, secrets, binaries) stays out of the context.
+*
+
+!go.mod
+!go.sum
+!main.go
+!internal/
+!docs/
+
+**/*_test.go

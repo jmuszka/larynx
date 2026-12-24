@@ -167,6 +167,24 @@ go run .
 
 The server listens on the port specified in `.env` (default: `8080`).
 
+### Running with Docker
+
+The `larynx` service in `docker-compose.yml.example` builds a minimal Alpine image containing only the static Go binary. It reads `.env` via `env_file` and overrides the hostnames so the container reaches Neo4j and Redis over the compose network:
+
+```bash
+mkdir -p sqlite logs
+sudo chown 1000:1000 sqlite logs   # the container runs as UID 1000
+cp db.sqlite sqlite/               # optional: reuse an existing database
+docker compose up -d --build larynx
+```
+
+| Host path  | Container path | Contents                |
+|------------|----------------|-------------------------|
+| `./sqlite` | `/app/data`    | SQLite database         |
+| `./logs`   | `/app/logs`    | `larynx.log`            |
+
+A `.env` file is optional: when it is absent, the required variables (`PORT`, `BEARER_TOKENS`, `ADMIN_JWT_SECRET`, `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `SQLITE_PATH`) must be set in the environment or the server exits at startup.
+
 ### Running with air (recommended)
 
 While `go run .` works, it is recommended to use [air](https://github.com/air-verse/air) for live reloading during development. Air rebuilds and restarts the server automatically whenever you edit a file.
@@ -190,6 +208,7 @@ air
 | `NEO4J_USER` | `neo4j` | Neo4j username |
 | `NEO4J_PASSWORD` | *(required)* | Neo4j password |
 | `SQLITE_PATH` | `./db.sqlite` | Path to SQLite database file |
+| `REDIS_ADDR` | `localhost:6379` | Redis address (`host:port`) |
 | `AI_API_KEY` | — | OpenAI-compatible API key |
 | `AI_BASE_URL` | — | LLM API base URL |
 | `AI_MODEL` | — | LLM model name (e.g. `deepseek-v4-flash`) |
@@ -209,7 +228,8 @@ All word endpoints (etymology, history, IPA) check Redis before executing expens
 .
 ├── main.go              # Entry point
 ├── go.mod / go.sum      # Go module
-├── docker-compose.yml   # Neo4j + Redis containers
+├── Dockerfile           # Multi-stage build: static binary on Alpine
+├── docker-compose.yml   # Neo4j, Redis, and Larynx containers
 ├── .env                 # Environment configuration
 ├── internal/
 │   ├── ai/              # OpenAI-compatible chat client

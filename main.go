@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -29,10 +30,36 @@ func splitCSV(raw string) []string {
 	return values
 }
 
+// requiredEnv lists the variables the server cannot start without. They may
+// come from a .env file or from the process environment (e.g. Docker).
+var requiredEnv = []string{
+	"PORT",
+	"BEARER_TOKENS",
+	"NEO4J_URI",
+	"NEO4J_USER",
+	"NEO4J_PASSWORD",
+	"SQLITE_PATH",
+}
+
+// Loadenv loads a .env file if one exists. The file is optional, but every
+// required variable must then be set in the process environment.
 func Loadenv() {
-	if err := godotenv.Load(); err != nil {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatalf("error loading .env file: %v", err)
 	}
+	if missing := missingEnv(requiredEnv); len(missing) > 0 {
+		log.Fatalf("missing required environment variables: %s", strings.Join(missing, ", "))
+	}
+}
+
+func missingEnv(keys []string) []string {
+	var missing []string
+	for _, k := range keys {
+		if strings.TrimSpace(os.Getenv(k)) == "" {
+			missing = append(missing, k)
+		}
+	}
+	return missing
 }
 
 const version = "v2026.09.14"
@@ -77,6 +104,7 @@ func main() {
 		Neo4jPassword:     os.Getenv("NEO4J_PASSWORD"),
 		Version:           version,
 		SqlitePath:        os.Getenv("SQLITE_PATH"),
+		RedisAddr:         os.Getenv("REDIS_ADDR"),
 		AIBaseURL:         os.Getenv("AI_BASE_URL"),
 		AIKey:             os.Getenv("AI_API_KEY"),
 		AIModel:           os.Getenv("AI_MODEL"),
